@@ -195,13 +195,19 @@ function revoquerAppareils() {
 }
 
 
-// État actuel d'Agora, connu de tous les membres à chaque séance (mis à jour le 08/12/2026).
+// État actuel d'Agora, connu de tous les membres à chaque séance (mis à jour le 08/12/2026 à 18h).
 // Tu peux aussi écrire tes propres notes dans l'onglet « Mémoire » du Sheet d'historique (une note par ligne, colonne A).
 const ETAT_AGORA = [
   "Agora by Stephen : application d'art oratoire, lancement prévu à Madagascar en janvier 2027.",
   "Un questionnaire d'opinion public est en ligne (33 écrans, réponses de 1 à 5 ou choix proposés, peu de texte libre). Le nom et le prénom sont séparés, l'e-mail est obligatoire pour envoyer les évolutions d'Agora, le téléphone est demandé au début, chaque section finit par une case facultative.",
   "Chaque étape du questionnaire est synchronisée tout de suite dans un Google Sheet, et un tableau de bord de suivi (couleurs variées, entonnoir, bouton Réinitialiser) montre les réponses.",
-  "Le Codir est cette table ronde : voix de chaque membre au choix, dernier message en haut, parole à tout moment, historique des séances, compte rendu PDF détaillé envoyé par e-mail."
+  "Le Codir remplace une équipe humaine : chaque membre (marketing, finance, produit, technique, pédagogie, juridique, designer, chef de projet, secrétaire) reste dans sa spécialité, peut donner un avis ailleurs et interrompt poliment si une décision prise est violée.",
+  "Stephen (le président) parle librement à la voix, au milieu de la table, quand il veut, même pendant que la table parle. Si une contrainte est posée (par exemple un budget impossible), les membres s'adaptent et la discussion continue. Si Stephen nomme une personne, seule celle-ci répond ; s'il s'adresse à tout le monde, au plus deux tours.",
+  "À la fin de la séance, le secrétaire résume et le chef de projet planifie. Ce n'est qu'ensuite que Stephen demande à Claude de modifier le code. Le compte rendu détaillé peut être envoyé en PDF à son e-mail, à la main ou automatiquement à chaque clôture.",
+  "Accès au Codir : code à usage unique reçu par e-mail (10 minutes), deux appareils au maximum (téléphone et ordinateur), adresse du serveur jamais affichée. Les séances sont enregistrées dans un Google Sheet et peuvent être rouvertes et continuées.",
+  "Écran du Codir : message le plus récent en haut, voix de chaque membre au choix (les voix naturelles de Microsoft Edge sont les meilleures), page hébergée sur GitHub Pages.",
+  "Prochaines pistes évoquées : des voix plus réalistes par membre (Gemini), et que le Codir voie l'activité réelle sur Agora (plateforme, test, Studio). Aucune des deux n'est encore faite.",
+  "Design : jamais de beige, thème sombre par défaut, ordinateur et mobile, signature « by Stephen »."
 ];
 
 function memoire() {
