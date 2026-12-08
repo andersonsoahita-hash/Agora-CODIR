@@ -150,6 +150,9 @@ label.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--
       <label class="k" for="rt">Vitesse de la voix</label>
       <input id="rt" type="range" min="0.8" max="1.3" step="0.05" value="1">
       <div class="row"><button class="b" id="save" type="button">Enregistrer</button><button class="b" id="test" type="button">Tester les voix</button><span class="muted" id="ss" role="status"></span></div>
+      <label class="k">Voix de chaque membre</label>
+      <p class="muted" style="margin:0 0 8px;font-size:13px">Choisis la voix la plus claire pour chacun. Les voix « Natural », « Online », « Premium » ou « Google » sont les plus réalistes (Microsoft Edge en propose de très bonnes, gratuites).</p>
+      <div id="vm"></div>
     </div>
   </details>
 </div>
@@ -247,14 +250,30 @@ function score(v){
   if(/compact|espeak|robot/.test(n))sc-=5;
   return sc;
 }
+function buildVm(){
+  const box=$("vm");if(!box)return;box.innerHTML="";const cur=vmGet();
+  ["pres",...AROUND].forEach(k=>{
+    const row=document.createElement("div");row.className="row";row.style.alignItems="center";
+    const lab=document.createElement("span");lab.textContent=R[k].n;lab.style.flex="0 0 110px";
+    const sel=document.createElement("select");sel.style.flex="1 1 160px";sel.style.minHeight="44px";sel.style.fontSize="16px";
+    sel.innerHTML='<option value="">Automatique</option>'+voices.map(v=>'<option value="'+v.name.replace(/"/g,"&quot;")+'">'+v.name+" ("+v.lang+")"+'</option>').join("");
+    sel.value=cur[k]||"";
+    sel.onchange=()=>{const m=vmGet();if(sel.value)m[k]=sel.value;else delete m[k];ls.set("vm",JSON.stringify(m));};
+    const bt=document.createElement("button");bt.type="button";bt.className="b";bt.textContent="▶ Écouter";bt.onclick=()=>{speechSynthesis.cancel();speak("Bonjour, je suis "+R[k].n+". Voici ma voix.",k);};
+    row.append(lab,sel,bt);box.appendChild(row);
+  });
+}
 function loadVoices(){
   const all=(speechSynthesis.getVoices()||[]).filter(v=>/^fr/i.test(v.lang));
   // on garde les meilleures, sans doublons de nom
   const seen={};voices=all.sort((a,b)=>score(b)-score(a)).filter(v=>seen[v.name]?false:(seen[v.name]=1));
+  buildVm();
 }
 if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+function vmGet(){try{return JSON.parse(ls.get("vm")||"{}")}catch(e){return {}}}
 function voiceFor(k){
   if(!voices.length)return null;
+  const pick=vmGet()[k];if(pick){const f=voices.find(v=>v.name===pick);if(f)return f;}
   const order=["pres",...AROUND];
   const good=voices.filter(v=>score(v)>=2);          // seulement les voix correctes
   const pool=good.length?good:voices;
