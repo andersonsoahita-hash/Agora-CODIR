@@ -137,6 +137,7 @@ label.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--
     <h2>Compte rendu du secrétaire</h2><div class="pv" id="pv"></div>
     <h2>Brief pour Claude</h2><pre id="brief"></pre>
     <div class="row"><button class="b main" id="cb" type="button">Copier le brief</button><span class="muted" id="cbs" role="status"></span></div>
+    <div class="row"><button class="b main" id="mailpdf" type="button">Envoyer le compte rendu détaillé (PDF) à mon e-mail</button><span class="muted" id="mps" role="status"></span></div>
   </section>
 
   <details id="settings">
@@ -150,6 +151,7 @@ label.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--
       <label class="k" for="rt">Vitesse de la voix</label>
       <input id="rt" type="range" min="0.8" max="1.3" step="0.05" value="1">
       <div class="row"><button class="b" id="save" type="button">Enregistrer</button><button class="b" id="test" type="button">Tester les voix</button><span class="muted" id="ss" role="status"></span></div>
+      <label class="muted" style="display:flex;gap:10px;align-items:center;font-size:14px;margin:6px 0"><input type="checkbox" id="autopdf" style="flex:none;width:18px;height:18px;padding:0"> Envoyer automatiquement le PDF par e-mail à chaque clôture</label>
       <label class="k">Voix de chaque membre</label>
       <p class="muted" style="margin:0 0 8px;font-size:13px">Choisis la voix la plus claire pour chacun. Les voix « Natural », « Online », « Premium » ou « Google » sont les plus réalistes (Microsoft Edge en propose de très bonnes, gratuites).</p>
       <div id="vm"></div>
@@ -189,7 +191,7 @@ AROUND.forEach((k,n)=>{
 function hl(k){AROUND.forEach(x=>$("seat-"+x).classList.toggle("on",x===k))}
 
 /* État */
-let st="idle",cancelled=false,history=[],president=[];
+let st="idle",cancelled=false,history=[],president=[],full=[],lastClose=null;
 const mic=$("mic"),live=$("live");
 const ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm-7-4a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 1 1 2 0 7 7 0 0 1-6 6.92V21h2a1 1 0 1 1 0 2H9a1 1 0 1 1 0-2h2v-3.08A7 7 0 0 1 5 11Z"/></svg>';
 function setSt(s){
@@ -312,6 +314,7 @@ function addMsg(r){
   $("last").prepend(d);$("last").scrollTop=0;
   history.push({n:R[r.who].n,t:r.text});
   if(r.who==="pres")president.push(r.text);
+  full.push({n:R[r.who].n,t:r.text,k:r.type||"",ts:new Date().toISOString()});
 }
 async function playReplies(list){
   cancelled=false;
@@ -353,6 +356,7 @@ async function callServer(extra){
   catch(e){if(/non activé/i.test(String(e.message))){ls.set("tk","");showMode();openSettings();}throw e;}
 }
 function demo(x){
+  if(x.action==="mail_pdf")return {ok:true,to:"(mode démonstration : rien envoyé)"};
   if(x.action==="close"){
     return {resume:"Séance de démonstration terminée. Branche le serveur pour obtenir un vrai compte rendu.",plan:[{quand:"Étape 1",quoi:"Brancher le serveur Apps Script",qui:"Président"}],decisions:president.slice(-3),ouverts:["Moteurs gratuits à configurer"],actions:["Déployer Code.gs et saisir son adresse dans les réglages"]};
   }
@@ -372,13 +376,29 @@ async function send(text){
 }
 
 /* Clôture */
+async function sendPdf(){
+  const b=$("mailpdf"),m=$("mps");
+  if(!lastClose){m.textContent="Clôture d'abord la séance.";return;}
+  b.disabled=true;m.textContent="Le secrétaire prépare le PDF…";
+  try{
+    const d=lastClose;
+    const r=await callServer({action:"mail_pdf",data:{
+      date:new Date().toISOString(),resume:d.resume||"",decisions:d.decisions||[],ouverts:d.ouverts||[],actions:d.actions||[],plan:d.plan||[],
+      imposes:president.slice(-20),transcript:full.slice(-300)}});
+    m.textContent="PDF envoyé"+(r.to?" à "+r.to:"")+".";
+  }catch(e){
+    m.textContent=/Code d'accès invalide|inconnue|unknown/i.test(String(e.message))?"Le serveur n'est pas à jour pour le PDF : ajoute la fonction PDF puis Nouvelle version.":"Erreur : "+(e.message||e);
+  }
+  b.disabled=false;
+}
 async function finish(){
   interrupt();
   if(!president.length){live.textContent="Parle d'abord à la table avant de clôturer.";return;}
   setSt("busy");live.textContent="Le secrétaire rédige le compte rendu…";
   try{
     const d=await callServer({action:"close"});
-    renderOut(d);
+    lastClose=d;renderOut(d);
+    if(ls.get("autopdf")==="1")sendPdf();
     setSt("idle");
     if(d.resume){cancelled=false;hl("sec");addMsg({who:"sec",type:"avis",text:d.resume});await speak(d.resume,"sec");hl(null);}
     live.textContent="Séance clôturée. Copie le brief pour Claude.";
@@ -454,6 +474,8 @@ mic.onclick=()=>{
 };
 $("stopSpeak").onclick=interrupt;
 $("end").onclick=finish;
+$("mailpdf").onclick=sendPdf;
+$("autopdf").checked=ls.get("autopdf")==="1";$("autopdf").onchange=()=>ls.set("autopdf",$("autopdf").checked?"1":"0");
 $("tf").onsubmit=e=>{e.preventDefault();const t=$("ti").value.trim();if(t&&st!=="listening"){if(st==="speaking")interrupt();$("ti").value="";send(t);}};
 $("save").onclick=()=>{ls.set("rt",$("rt").value);$("ss").textContent="Enregistré.";};
 $("ask").onclick=async()=>{
