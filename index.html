@@ -46,7 +46,8 @@ h2{font-family:var(--display);font-size:22px;margin:0}
 .mic.speak{background:var(--ok)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,138,128,.55)}100%{box-shadow:0 0 0 18px rgba(255,138,128,0)}}
 
-.last{display:flex;flex-direction:column;gap:8px;max-height:25vh;overflow-y:auto;-webkit-overflow-scrolling:touch}.last:empty{display:none}
+#log{display:none}
+.last{display:flex;flex-direction:column;gap:8px;max-height:28vh;overflow-y:auto;-webkit-overflow-scrolling:touch}.last:empty{display:none}
 .live{min-height:48px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 14px;color:var(--muted)}
 .live b{color:var(--fg)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -86,7 +87,7 @@ label.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--
   button.b,input,summary{min-height:44px}
   .notice,.live{font-size:15px}
   header p{display:none}header h1{font-size:24px}.wrap{gap:12px}.notice{padding:8px 12px;font-size:13px}#hist summary{min-height:38px}
-  .stage{width:min(100%,540px,40vh)}.last{max-height:24vh}
+  .stage{width:min(100%,540px,40vh)}.last{max-height:26vh}
   .live{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 }
 @media (prefers-reduced-motion:reduce){.mic.listen{animation:none}.seat{transition:none}}
@@ -289,19 +290,22 @@ function addMsg(r){
   d.querySelector("p").textContent=r.text;
   if(r.who==="pres")d.querySelector(".tag").remove();
   $("log").appendChild(d.cloneNode(true));
-  if(r.who==="pres")$("last").innerHTML="";
   $("last").prepend(d);$("last").scrollTop=0;
   history.push({n:R[r.who].n,t:r.text});
   if(r.who==="pres")president.push(r.text);
 }
 async function playReplies(list){
-  cancelled=false;setSt("speaking");
+  cancelled=false;
+  const talking=(st==="listening");          // Stephen parle déjà : on affiche sans lire à voix haute
+  if(!talking)setSt("speaking");
   for(const r of list){
     if(cancelled)break;
-    addMsg(r);hl(r.who);live.textContent=R[r.who].n+" parle…";
+    addMsg(r);
+    if(talking)continue;
+    hl(r.who);live.textContent=R[r.who].n+" parle…";
     await speak(r.text,r.who);
   }
-  hl(null);setSt("idle");live.textContent="À toi. Touche ton nom pour répondre ou poser une autre question.";
+  hl(null);if(talking)return;setSt("idle");live.textContent="À toi. Touche ton nom pour répondre ou poser une autre question.";
 }
 
 /* Serveur */
@@ -345,7 +349,7 @@ async function send(text){
   try{
     const d=await callServer({action:"turn",message:text});
     await playReplies(d.replies||[]);
-  }catch(e){setSt("idle");live.textContent="Erreur : "+(e.message||e)+". Vérifie les réglages.";if(/activ/i.test(String(e.message||e)))openSettings();}
+  }catch(e){if(st!=="listening")setSt("idle");live.textContent="Erreur : "+(e.message||e)+". Vérifie les réglages.";if(/activ/i.test(String(e.message||e)))openSettings();}
 }
 
 /* Clôture */
@@ -426,11 +430,12 @@ $("refH").onclick=loadHist;
 mic.onclick=()=>{
   if(st==="idle")startListen();
   else if(st==="listening")stopListen();
-  else if(st==="speaking"){interrupt();}
+  else if(st==="speaking"){interrupt();let n=0;const iv=setInterval(()=>{if(st==="idle"){clearInterval(iv);startListen();}else if(++n>25)clearInterval(iv);},60);}   // on coupe la table et on écoute tout de suite
+  else if(st==="busy")startListen();                                                          // on peut parler pendant qu'elle réfléchit
 };
 $("stopSpeak").onclick=interrupt;
 $("end").onclick=finish;
-$("tf").onsubmit=e=>{e.preventDefault();const t=$("ti").value.trim();if(t&&st==="idle"){$("ti").value="";send(t);}};
+$("tf").onsubmit=e=>{e.preventDefault();const t=$("ti").value.trim();if(t&&st!=="listening"){if(st==="speaking")interrupt();$("ti").value="";send(t);}};
 $("save").onclick=()=>{ls.set("rt",$("rt").value);$("ss").textContent="Enregistré.";};
 $("ask").onclick=async()=>{
   const b=$("ask"),s=$("ss");b.disabled=true;s.textContent="Envoi du code…";
