@@ -151,15 +151,15 @@ label.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--
 <script>
 const R={
   pres:{n:"Stephen",h:42,i:"S",p:1},
-  mkt:{n:"Marketing",h:350,i:"M",p:1.15},
-  fin:{n:"Finance",h:150,i:"F",p:0.85},
+  mkt:{n:"Marketing",h:350,i:"M",p:1.06},
+  fin:{n:"Finance",h:150,i:"F",p:0.94},
   prod:{n:"Produit",h:200,i:"P",p:1.0},
-  tech:{n:"Technique",h:260,i:"T",p:0.9},
-  ped:{n:"Pédagogie",h:20,i:"Pé",p:1.2},
-  jur:{n:"Juridique",h:300,i:"J",p:0.8},
-  des:{n:"Designer",h:225,i:"D",p:1.1},
-  chef:{n:"Chef de projet",h:90,i:"C",p:0.95},
-  sec:{n:"Secrétaire",h:180,i:"Se",p:1.05}
+  tech:{n:"Technique",h:260,i:"T",p:0.95},
+  ped:{n:"Pédagogie",h:20,i:"Pé",p:1.08},
+  jur:{n:"Juridique",h:300,i:"J",p:0.92},
+  des:{n:"Designer",h:225,i:"D",p:1.04},
+  chef:{n:"Chef de projet",h:90,i:"C",p:0.97},
+  sec:{n:"Secrétaire",h:180,i:"Se",p:1.02}
 };
 const AROUND=["mkt","fin","prod","tech","ped","jur","des","chef","sec"];
 const TAGS={idee:"Proposition",ajust:"Ajustement",stop:"Interruption",avis:"Avis"};
@@ -232,12 +232,31 @@ function stopListen(){stopReq=true;try{rec.stop()}catch(e){stopReq=false;setSt("
 
 /* Voix de la table (synthèse vocale du navigateur, gratuite) */
 let voices=[];
-function loadVoices(){voices=(speechSynthesis.getVoices()||[]).filter(v=>/^fr/i.test(v.lang));}
+function score(v){
+  const n=(v.name||"").toLowerCase();let sc=0;
+  if(/premium|enhanced|améliorée|neural|natural|online|wavenet|siri/.test(n))sc+=5;
+  if(/google/.test(n))sc+=3;
+  if(/^fr[-_]fr/i.test(v.lang))sc+=2;
+  if(!v.localService)sc+=2;           // voix réseau : souvent plus naturelles
+  if(/compact|espeak|robot/.test(n))sc-=5;
+  return sc;
+}
+function loadVoices(){
+  const all=(speechSynthesis.getVoices()||[]).filter(v=>/^fr/i.test(v.lang));
+  // on garde les meilleures, sans doublons de nom
+  const seen={};voices=all.sort((a,b)=>score(b)-score(a)).filter(v=>seen[v.name]?false:(seen[v.name]=1));
+}
 if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
 function voiceFor(k){
   if(!voices.length)return null;
   const order=["pres",...AROUND];
-  return voices[order.indexOf(k)%voices.length];
+  const good=voices.filter(v=>score(v)>=2);          // seulement les voix correctes
+  const pool=good.length?good:voices;
+  return pool[order.indexOf(k)%pool.length];
+}
+function clean(t){
+  return String(t).replace(/[*_#`~>|]/g," ").replace(/\(([^)]*)\)/g,", $1,").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,"")
+    .replace(/\bAr\b/g,"ariary").replace(/\s+/g," ").trim();
 }
 let curDone=null;
 function speak(text,k){
@@ -245,9 +264,9 @@ function speak(text,k){
     if(!("speechSynthesis" in window)){res();return;}
     let done=false,t=null;
     const fin=()=>{if(done)return;done=true;clearTimeout(t);curDone=null;res();};
-    const u=new SpeechSynthesisUtterance(text);u.lang="fr-FR";
+    const u=new SpeechSynthesisUtterance(clean(text));u.lang="fr-FR";
     const v=voiceFor(k);if(v)u.voice=v;
-    u.rate=+$("rt").value||1;u.pitch=R[k].p;
+    u.rate=(+$("rt").value||1)*0.95;u.pitch=R[k].p;
     u.onend=u.onerror=fin;
     // Sécurité : sur certains téléphones la fin de lecture n'est jamais signalée.
     t=setTimeout(()=>{try{speechSynthesis.cancel()}catch(e){}fin();},Math.min(60000,3000+text.length*130/(+$("rt").value||1)));
