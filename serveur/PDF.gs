@@ -1,17 +1,31 @@
-/* Codir d'Agora · by Stephen
- * Envoi du compte rendu détaillé en PDF par e-mail.
+/* Codir d'Agora · by Stephen — SERVICE PDF (projet Apps Script séparé, rien d'autre à modifier)
  *
- * 1) Colle ce fichier dans ton projet Apps Script (nouveau fichier « PDF »).
- * 2) Dans le doPost du Codir, là où tu gères les actions (close, ask...), après la vérification
- *    du code d'accès de l'appareil, ajoute :
- *        if (p.action === 'mail_pdf') return json_(compteRenduPdf_(p));
- *    (remplace json_ par la fonction qui renvoie ta réponse JSON ; p = la requête déjà lue)
- * 3) Déployer > Gérer les déploiements > crayon > Nouvelle version > Déployer, puis accepte
- *    l'autorisation d'envoi d'e-mail si Google la demande.
+ * 1) Dans ce projet, remplace TOUT le contenu de Code.gs par ce fichier.
+ * 2) Change CLE_PDF ci-dessous par un mot secret de ton choix (ex. un mot que toi seul connais).
+ * 3) Exécuter > choisis la fonction « autoriser » > autorise l'envoi d'e-mail quand Google le demande.
+ * 4) Déployer > Nouveau déploiement > type « Application Web » :
+ *       Exécuter en tant que : Moi      Qui a accès : Tout le monde
+ *    puis copie l'adresse qui finit par /exec.
+ * 5) Dans le Codir : Réglages > Service PDF : colle cette adresse et ton mot secret > Enregistrer.
  *
- * Le PDF part TOUJOURS vers ton adresse (propriétaire du script), jamais vers une adresse reçue
- * de la page. Pour un autre e-mail : Paramètres du projet > Propriétés du script > OWNER_EMAIL.
+ * Le PDF part TOUJOURS vers l'adresse Google qui possède ce script (ou OWNER_EMAIL dans les
+ * Propriétés du script), jamais vers une adresse envoyée par la page.
  */
+var CLE_PDF = 'change-moi';
+
+function autoriser() { MailApp.getRemainingDailyQuota(); return 'ok'; }
+
+function doGet() { return ContentService.createTextOutput('Service PDF du Codir : actif'); }
+
+function doPost(e) {
+  var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };
+  try {
+    var p = JSON.parse(e.postData.contents);
+    if (CLE_PDF === 'change-moi' || p.key !== CLE_PDF) return out({ ok: false, error: 'Mot secret invalide' });
+    return out(compteRenduPdf_(p));
+  } catch (err) { return out({ ok: false, error: String(err && err.message || err) }); }
+}
+
 function compteRenduPdf_(p) {
   var d = p.data || {};
   var to = PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL') || Session.getEffectiveUser().getEmail();
