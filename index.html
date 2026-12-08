@@ -27,7 +27,7 @@ h2{font-family:var(--display);font-size:22px;margin:0}
 .notice b{color:var(--fg)}
 
 /* Table ronde : le président au centre, les responsables autour */
-.stage{position:relative;width:min(100%,540px);aspect-ratio:1;margin:0 auto}
+.stage{position:relative;width:min(100%,540px,44vh);aspect-ratio:1;margin:0 auto}
 .ring{position:absolute;inset:12%;border-radius:50%;border:1px dashed var(--line)}
 .disk{position:absolute;inset:22%;border-radius:50%;background:var(--panel);border:2px solid var(--accent)}
 .seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:74px;text-align:center;transition:transform .2s}
@@ -46,6 +46,7 @@ h2{font-family:var(--display);font-size:22px;margin:0}
 .mic.speak{background:var(--ok)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,138,128,.55)}100%{box-shadow:0 0 0 18px rgba(255,138,128,0)}}
 
+.last{display:flex;flex-direction:column;gap:8px;max-height:25vh;overflow-y:auto;-webkit-overflow-scrolling:touch}.last:empty{display:none}
 .live{min-height:48px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 14px;color:var(--muted)}
 .live b{color:var(--fg)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -84,6 +85,8 @@ label.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--
   #tf input{flex:1 1 100%}#tf button{flex:1 1 100%}
   button.b,input,summary{min-height:44px}
   .notice,.live{font-size:15px}
+  header p{display:none}header h1{font-size:24px}.wrap{gap:12px}.notice{padding:8px 12px;font-size:13px}#hist summary{min-height:38px}
+  .stage{width:min(100%,540px,40vh)}.last{max-height:24vh}
   .live{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 }
 @media (prefers-reduced-motion:reduce){.mic.listen{animation:none}.seat{transition:none}}
@@ -107,6 +110,8 @@ label.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--
     </div>
   </details>
 
+  <section class="last" id="last" aria-live="polite"></section>
+
   <div class="stage" id="stage">
     <div class="ring"></div><div class="disk"></div>
     <button class="mic" id="mic" type="button" aria-live="polite"></button>
@@ -124,7 +129,7 @@ label.k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--
   </form>
   <label class="muted" style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" id="auto" style="flex:none;width:18px;height:18px;padding:0"> Envoyer directement après la dictée, sans relecture</label>
 
-  <section class="log" id="log" aria-live="polite"></section>
+  <section class="log" id="log" aria-live="off"></section>
 
   <section class="out" id="out">
     <h2>Plan du chef de projet</h2><div id="plan" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -283,7 +288,9 @@ function addMsg(r){
   d.innerHTML=`<div class="av" style="background:${col(r.who)}">${R[r.who].i}</div><div class="bub"><div class="who"><b>${R[r.who].n}</b><span class="tag ${r.type}">${TAGS[r.type]||""}</span></div><p></p></div>`;
   d.querySelector("p").textContent=r.text;
   if(r.who==="pres")d.querySelector(".tag").remove();
-  $("log").appendChild(d);d.scrollIntoView({block:"nearest",behavior:"smooth"});
+  $("log").appendChild(d.cloneNode(true));
+  if(r.who==="pres")$("last").innerHTML="";
+  $("last").prepend(d);$("last").scrollTop=0;
   history.push({n:R[r.who].n,t:r.text});
   if(r.who==="pres")president.push(r.text);
 }
@@ -383,7 +390,7 @@ Règles : ne touche à rien d'autre que ce qui est listé. Aucune clé d'API, au
 function newSession(){
   interrupt();
   sid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);
-  history=[];president=[];$("log").innerHTML="";$("out").classList.remove("show");
+  history=[];president=[];$("log").innerHTML="";$("last").innerHTML="";$("out").classList.remove("show");
   setSt("idle");hl(null);live.textContent="Nouvelle séance. Touche ton nom pour parler.";
 }
 const fdate=x=>{try{return new Date(x).toLocaleString("fr-FR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return ""}};
