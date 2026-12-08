@@ -194,10 +194,49 @@ function revoquerAppareils() {
   props().deleteProperty('DEVICES');
 }
 
+
+// État actuel d'Agora, connu de tous les membres à chaque séance (mis à jour le 08/12/2026).
+// Tu peux aussi écrire tes propres notes dans l'onglet « Mémoire » du Sheet d'historique (une note par ligne, colonne A).
+const ETAT_AGORA = [
+  "Agora by Stephen : application d'art oratoire, lancement prévu à Madagascar en janvier 2027.",
+  "Un questionnaire d'opinion public est en ligne (33 écrans, réponses de 1 à 5 ou choix proposés, peu de texte libre). Le nom et le prénom sont séparés, l'e-mail est obligatoire pour envoyer les évolutions d'Agora, le téléphone est demandé au début, chaque section finit par une case facultative.",
+  "Chaque étape du questionnaire est synchronisée tout de suite dans un Google Sheet, et un tableau de bord de suivi (couleurs variées, entonnoir, bouton Réinitialiser) montre les réponses.",
+  "Le Codir est cette table ronde : voix de chaque membre au choix, dernier message en haut, parole à tout moment, historique des séances, compte rendu PDF détaillé envoyé par e-mail."
+];
+
+function memoire() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('MEMOIRE');
+  if (hit) return hit;
+  let out = 'État actuel d\'Agora :\n' + ETAT_AGORA.map(function (x) { return '- ' + x; }).join('\n');
+  try {
+    const ss = book(), n = ss.getSheetByName('Mémoire');
+    if (n && n.getLastRow() > 0) {
+      const notes = n.getRange(1, 1, Math.min(n.getLastRow(), 60), 1).getValues().map(function (r) { return String(r[0]).trim(); }).filter(String);
+      if (notes.length) out += '\n\nNotes de Stephen :\n' + notes.map(function (x) { return '- ' + x; }).join('\n');
+    }
+    const s = ss.getSheetByName('Séances'), last = s.getLastRow();
+    if (last >= 2) {
+      const rows = s.getRange(2, 1, last - 1, 6).getValues().filter(function (r) { return r[4] === 'clôturée' && r[5]; })
+        .sort(function (a, b) { return new Date(b[2]) - new Date(a[2]); }).slice(0, 3);
+      const prev = rows.map(function (r) {
+        let j = {}; try { j = JSON.parse(r[5]); } catch (e) {}
+        const d = Utilities.formatDate(new Date(r[2]), 'Europe/Paris', 'dd/MM/yyyy');
+        return '- Séance du ' + d + ' : ' + String(j.resume || '').slice(0, 400) +
+          ((j.decisions || []).length ? ' Décisions : ' + j.decisions.join(' ; ').slice(0, 400) + '.' : '') +
+          ((j.ouverts || []).length ? ' Restait ouvert : ' + j.ouverts.join(' ; ').slice(0, 300) + '.' : '');
+      });
+      if (prev.length) out += '\n\nSéances précédentes (tu dois en tenir compte et assurer la continuité) :\n' + prev.join('\n');
+    }
+  } catch (err) {}
+  out = out.slice(0, 4500);
+  cache.put('MEMOIRE', out, 300);
+  return out;
+}
+
 function context(b) {
   const h = (b.history || []).map(function (m) { return m.n + ' : ' + m.t; }).join('\n');
   const p = (b.president || []).map(function (t) { return '- ' + t; }).join('\n');
-  return 'Décisions déjà prises :\n' + DECISIONS.map(function (d) { return '- ' + d; }).join('\n') +
+  return memoire() + '\n\nDécisions déjà prises :\n' + DECISIONS.map(function (d) { return '- ' + d; }).join('\n') +
     '\n\nTout ce que le président a dit dans cette séance :\n' + (p || '- rien') +
     '\n\nDernières répliques :\n' + (h || '- aucune');
 }
@@ -412,6 +451,7 @@ function saveClose(sid, res) {
     s.getRange(row, 3).setValue(new Date());
     s.getRange(row, 5).setValue('clôturée');
     s.getRange(row, 6).setValue(JSON.stringify(res).slice(0, 49000));
+    CacheService.getScriptCache().remove('MEMOIRE');
   });
 }
 

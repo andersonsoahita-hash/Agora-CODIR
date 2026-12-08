@@ -434,7 +434,7 @@ Règles : ne touche à rien d'autre que ce qui est listé. Aucune clé d'API, au
 function newSession(){
   interrupt();
   sid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);
-  history=[];president=[];$("log").innerHTML="";$("last").innerHTML="";$("out").classList.remove("show");
+  history=[];president=[];full.length=0;$("log").innerHTML="";$("last").innerHTML="";$("out").classList.remove("show");
   setSt("idle");hl(null);live.textContent="Nouvelle séance. Touche ton nom pour parler.";
 }
 const fdate=x=>{try{return new Date(x).toLocaleString("fr-FR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return ""}};
